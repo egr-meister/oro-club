@@ -18,6 +18,10 @@ object IntegrationStorage {
     private const val PREFS_NAME = "integration_prefs"
     private const val KEY_ATTRIBUTION = "attribution"
     private const val KEY_ADID = "adid"
+    private const val KEY_GPS_ADID = "gps_adid"
+    private const val KEY_SDK_VERSION = "sdk_version"
+    private const val KEY_LAST_DEEPLINK = "last_deeplink"
+    private const val KEY_IDFV = "idfv"
     private const val KEY_PUSH_TOKEN = "push_token"
     private const val KEY_PUSH_ID = "push_id"
     private const val KEY_CACHED_OFFER_URL = "cached_offer_url"
@@ -79,6 +83,37 @@ object IntegrationStorage {
         set(value) {
             if (value.isNullOrBlank()) return
             prefs.edit().putString(KEY_ADID, value).apply()
+        }
+
+    /** GAID, read from Adjust (`getGoogleAdId`). Blank is ignored, like adid. */
+    var gpsAdid: String?
+        get() = prefs.getString(KEY_GPS_ADID, null)
+        set(value) {
+            if (value.isNullOrBlank()) return
+            prefs.edit().putString(KEY_GPS_ADID, value).apply()
+        }
+
+    // Optional tails for the UnityAds/S2S block. Blank is ignored; absent reads as null.
+    var sdkVersion: String?
+        get() = prefs.getString(KEY_SDK_VERSION, null)
+        set(value) {
+            if (value.isNullOrBlank()) return
+            prefs.edit().putString(KEY_SDK_VERSION, value).apply()
+        }
+
+    var lastDeeplink: String?
+        get() = prefs.getString(KEY_LAST_DEEPLINK, null)
+        set(value) {
+            if (value.isNullOrBlank()) return
+            prefs.edit().putString(KEY_LAST_DEEPLINK, value).apply()
+        }
+
+    /** iOS has an IDFV; on Android nothing writes it, so it stays null. */
+    var idfv: String?
+        get() = prefs.getString(KEY_IDFV, null)
+        set(value) {
+            if (value.isNullOrBlank()) return
+            prefs.edit().putString(KEY_IDFV, value).apply()
         }
 
     /** The FCM token. Blank means "not ready yet"; it must never replace a stored token. */

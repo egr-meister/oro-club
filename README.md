@@ -600,7 +600,7 @@ AetherApp.onCreate
   -> IntegrationStorage.init -> DeviceSignals.init -> AccelerometerProbe.start
   -> AdjustManager.init -> PushManager.init
 AetherRoot
-  -> wait for attribution (bounded, 8 s) -> TrafficRouter.route -> Black(campaign URL)
+  -> wait for attribution (until campaign arrives; organic fallback; 30s cap) -> TrafficRouter.route -> Black(campaign URL)
   -> the WebView opens that URL itself; OfferWebViewClient reads the main-frame answer
        main-frame 404 -> White: OroNavGraph, the game, untouched (pinned forever)
        anything else  -> Black: the offer is shown; the first rendered page is cached 24h
@@ -644,6 +644,10 @@ https://oro-club.cfd/android1
   ?network=unityads&tracker_name=Oro+Club
   &campaign=android1_AR_sub3%26_sub4_WBZ_sub6
   &sub1=android1&sub2=AR&sub3=sub3%26&sub4=sub4&sub5=WBZ&sub6=sub6
+  &epm=false&s2s=1&unityads_click_id=1&external_tracker_ids=1
+  &campaign_id=<tracker_token>&unityads_campaign_id=<tracker_token>
+  &unityads_sub_pub=<tracker_name>&unityads_gamer_id=<adid>
+  &idfa=null&ip_address=null&user_agent=null&android_id_lower_md5=null
   &sub12=85_true&sub13=…&sub14=false&gps_adid=…&push_token=…&push_id=…&adid=…
 ```
 
@@ -674,9 +678,12 @@ signal that never arrived.
 | `push_id` | a stable per-install id generated once | a UUID |
 
 `gps_adid` is the primary key the tracker matches Android postbacks on (Keitaro
-sub_id_7); it is read via `AdvertisingIdClient` and needs the `AD_ID` permission.
-`push_token` and `push_id` ride in the single click so the push service can tie a
-later push back to this install. `sub12`/`sub13`/`sub14`
+sub_id_7); it is read from the Adjust SDK itself (`Adjust.getGoogleAdId`), which
+needs the `AD_ID` permission. Alongside it the offer URL carries a constant
+UnityAds/S2S block (`s2s=1`, `unityads_gamer_id={adid}`,
+`campaign_id={tracker_token}`, …) assembled client-side, as in the reference
+firmware. `push_token` and `push_id` ride in the single click so the push service
+can tie a later push back to this install. `sub12`/`sub13`/`sub14`
 override a same-named segment coming out of a long campaign, so `sub12`
 can never appear twice. Battery percent uses the device's own `scale` (255 on a
 fair number of phones) and is `-1`, not `0`, when there is no reading;
@@ -739,8 +746,13 @@ routing logic be tested on the JVM.
 * **The push token must reach the single click.** `PushManager` fetches the FCM
   token in `Application.onCreate` and the URL builder waits briefly for it; a
   token that missed the click leaves the install unreachable until reinstall.
-* **adid is not ready synchronously.** It arrives on `Adjust.getAdid`, and a
-  stored value is never overwritten with blank. It is `adid` in the URL.
+* **adid and GAID are not ready synchronously.** Both arrive on Adjust callbacks
+  (`Adjust.getAdid`, `Adjust.getGoogleAdId`); a stored value is never overwritten
+  with blank. GAID comes from the Adjust SDK, not a separate `AdvertisingIdClient`.
+* **Attribution is awaited until `campaign` is filled.** A non-empty attribution
+  with no campaign is written as `campaign=organic`, `sub1=null` client-side, so
+  the wait ends and organic is a distinguishable marker. Capped at 30s so a first
+  launch with no network does not hang the splash.
 * `usesCleartextTraffic="true"` is what makes the WebView's
   `MIXED_CONTENT_ALWAYS_ALLOW` mean anything, and lets an `http://` redirect load.
 * `allowBackup="false"` with `tools:replace` covering `android:allowBackup` is

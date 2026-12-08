@@ -20,8 +20,7 @@ class AetherApp : OroClubApp() {
         DeviceSignals.init(this)
         // Sampling takes a full second, so it has to begin at launch.
         AccelerometerProbe.start(this)
-        // The GAID read blocks on Play Services, so start it at launch too.
-        GaidProvider.init(this)
+        // GAID is read by Adjust itself (getGoogleAdId); no separate probe needed.
         AdjustManager.init(this)
         // The token must exist before the single click, so request it at launch.
         PushManager.init(this)
