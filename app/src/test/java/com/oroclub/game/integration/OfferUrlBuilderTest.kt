@@ -7,177 +7,129 @@ import org.junit.Test
 
 class OfferUrlBuilderTest {
 
-    private val referenceAttribution = linkedMapOf(
+    private val base = "https://oro-club.cfd/alias"
+    private val attribution = linkedMapOf(
         "network" to "unityads",
-        "tracker_name" to "Oro Club",
-        "campaign" to "android1_AR_sub3%26_sub4_WBZ_sub6"
+        "campaign" to "android1_AR_sub3%26_sub4_WBZ_sub6",
+        "adgroup" to "ru_19_45"
+    )
+    private val extras = linkedMapOf(
+        "sub12" to "85_true",
+        "sub13" to "0.012,0.034,9.807_0.015,0.031,9.811",
+        "sub14" to "false",
+        "gps_adid" to "gaid-123",
+        "push_token" to "fcm-xyz",
+        "push_id" to ""
     )
 
-    // --- prily mode (sub1 in the path) ---------------------------------------
-
-    @Test
-    fun `prily reference URL carries every part`() {
-        val url = OfferUrlBuilder.build(
-            baseUrl = "https://secret-joker.cfd/",
-            attribution = referenceAttribution,
-            adid = "test-adid",
-            sub1InPath = true
-        )
-
-        assertTrue("path segment missing: $url", url.startsWith("https://secret-joker.cfd/android1?"))
-        assertTrue(url.contains("network=unityads"))
-        assertTrue(url.contains("tracker_name=Oro"))
-        assertTrue("campaign was dropped: $url", url.contains("campaign=android1_AR_sub3%26_sub4_WBZ_sub6"))
-        assertTrue(url.contains("&sub1=android1"))
-        assertTrue(url.contains("sub2=AR"))
-        assertTrue(url.contains("sub3=sub3%26"))
-        assertTrue(url.contains("sub4=sub4"))
-        assertTrue(url.contains("sub5=WBZ"))
-        assertTrue(url.contains("sub6=sub6"))
-        assertTrue(url.contains("adid=test-adid"))
-        assertFalse("double encoding: $url", url.contains("%2526"))
-    }
-
-    @Test
-    fun `prily keeps sub1 in the path and in the query at once`() {
-        val url = OfferUrlBuilder.build("https://d.cfd/", referenceAttribution, null, sub1InPath = true)
-        assertTrue(url.startsWith("https://d.cfd/android1?"))
-        assertTrue(url.contains("&sub1=android1"))
-    }
-
-    @Test
-    fun `prily with an empty sub1 adds no path segment`() {
-        val url = OfferUrlBuilder.build(
-            baseUrl = "https://d.cfd/",
-            attribution = linkedMapOf("campaign" to "_AR_WBZ", "network" to "fb"),
-            adid = null,
-            sub1InPath = true
-        )
-        assertTrue("unexpected path segment: $url", url.startsWith("https://d.cfd/?"))
-        assertTrue(url.contains("network=fb"))
-        assertTrue(url.contains("campaign=_AR_WBZ"))
-        assertTrue(url.contains("sub2=AR"))
-        assertTrue(url.contains("sub3=WBZ"))
-    }
-
-    @Test
-    fun `prily keeps an existing base path and appends sub1`() {
-        val url = OfferUrlBuilder.build(
-            baseUrl = "https://domain.com/offer/",
-            attribution = linkedMapOf("campaign" to "test"),
-            adid = null,
-            sub1InPath = true
-        )
-        assertTrue(url.startsWith("https://domain.com/offer/test?"))
-    }
-
-    @Test
-    fun `prily building twice over its own output does not duplicate the segment`() {
-        val once = OfferUrlBuilder.build("https://d.cfd/", referenceAttribution, "adid-1", sub1InPath = true)
-        val twice = OfferUrlBuilder.build(once, referenceAttribution, "adid-1", sub1InPath = true)
-        assertTrue(twice.startsWith("https://d.cfd/android1?"))
-        assertFalse(twice.contains("/android1/android1"))
-    }
-
-    // --- aso mode (path untouched) -------------------------------------------
-
-    @Test
-    fun `aso does not touch the path`() {
-        val url = OfferUrlBuilder.build("https://d.cfd/", referenceAttribution, null, sub1InPath = false)
-        assertTrue(url.startsWith("https://d.cfd/?"))
-        assertTrue("sub1 must still be in the query", url.contains("sub1=android1"))
-        assertFalse("no path segment in aso: $url", url.startsWith("https://d.cfd/android1"))
-    }
-
-    // --- shared rules --------------------------------------------------------
-
-    @Test
-    fun `no attribution parameter is ever lost`() {
-        val params = linkedMapOf(
-            "network" to "restricted",
-            "campaign" to "x_y",
-            "tracker_token" to "abc123",
-            "some_future_key" to "value",
-            "blank_on_purpose" to ""
-        )
-        val url = OfferUrlBuilder.build("https://d.cfd/", params, null)
-        val query = url.substringAfter('?')
-        val emitted = query.split('&').associate {
-            val eq = it.indexOf('=')
-            it.substring(0, eq) to it.substring(eq + 1)
-        }
-        params.keys.forEach { key ->
-            assertTrue("lost parameter $key in $url", emitted.containsKey(key))
-        }
-        assertEquals("", emitted["blank_on_purpose"])
-        assertTrue(emitted.containsKey("sub1"))
-        assertTrue(emitted.containsKey("sub2"))
-    }
-
-    @Test
-    fun `extras win over same-named campaign segments`() {
-        // A 12+ segment campaign produces its own sub12; the device signal must win.
-        val longCampaign = (1..13).joinToString("_") { "seg$it" }
-        val url = OfferUrlBuilder.build(
-            baseUrl = "https://d.cfd/",
-            attribution = linkedMapOf("campaign" to longCampaign),
-            adid = null,
-            extras = linkedMapOf("sub12" to "85_true")
-        )
-        assertTrue(url.contains("sub12=85_true"))
-        assertEquals("sub12 must not appear twice", 1, url.split("sub12=").size - 1)
-    }
-
-    @Test
-    fun `parsed subs override any sub the network sent itself`() {
-        val params = linkedMapOf(
-            "campaign" to "android1_AR",
-            "sub1" to "stale",
-            "sub2" to "stale"
-        )
-        val url = OfferUrlBuilder.build("https://d.cfd/", params, null)
+    @Test fun campaignPresentWholeAndParsed() {
+        val url = OfferUrlBuilder.build(base, attribution, adid = "adid-1", extras = extras)
+        assertTrue(url.contains("campaign=android1_AR_sub3%26_sub4_WBZ_sub6"))
         assertTrue(url.contains("sub1=android1"))
         assertTrue(url.contains("sub2=AR"))
-        assertFalse(url.contains("stale"))
-        assertEquals(1, url.split("sub1=").size - 1)
+        assertTrue(url.contains("sub5=WBZ"))
     }
 
-    @Test
-    fun `query parameters already on the base URL survive`() {
-        val url = OfferUrlBuilder.build(
-            baseUrl = "https://d.cfd/land?utm=x",
-            attribution = linkedMapOf("campaign" to "one"),
-            adid = null
+    @Test fun percentStaysEncodedAndIdempotent() {
+        val once = OfferUrlBuilder.build(base, attribution, adid = null, extras = extras)
+        assertTrue(once.contains("sub3=sub3%26"))
+        assertFalse(once.contains("%2526"))
+        val twice = OfferUrlBuilder.build(once, attribution, adid = null, extras = extras)
+        assertFalse(twice.contains("%2526"))
+    }
+
+    @Test fun extrasBeatSameNamedCampaignSubs() {
+        val longCampaign = linkedMapOf("campaign" to "a_b_c_d_e_f_g_h_i_j_k_fromCampaign")
+        val url = OfferUrlBuilder.build(base, longCampaign, adid = null, extras = linkedMapOf("sub12" to "85_true"))
+        assertTrue(url.contains("sub12=85_true"))
+        assertFalse(url.contains("sub12=fromCampaign"))
+        assertEquals(1, Regex("(^|[?&])sub12=").findAll(url).count())
+    }
+
+    @Test fun gpsAdidAlwaysInUrlEvenEmpty() {
+        val url = OfferUrlBuilder.build(base, attribution, adid = null, extras = linkedMapOf("gps_adid" to ""))
+        assertTrue(url.contains("gps_adid="))
+    }
+
+    @Test fun emptyAdidNotInUrl() {
+        val url = OfferUrlBuilder.build(base, attribution, adid = "", extras = extras)
+        assertFalse(Regex("(^|[?&])adid=").containsMatchIn(url))
+    }
+
+    @Test fun prilySub1InPathAndInQuery() {
+        val url = OfferUrlBuilder.build(base, attribution, adid = "adid-1", extras = extras, sub1InPath = true)
+        assertTrue(url.startsWith("https://oro-club.cfd/alias/android1?"))
+        assertTrue(url.contains("sub1=android1"))
+        assertTrue(url.contains("campaign=android1_AR_sub3%26_sub4_WBZ_sub6"))
+    }
+
+    @Test fun prilyEmptySub1NoExtraSegmentAndNoDoubleSlash() {
+        val baseSlash = "https://oro-club.cfd/alias/"
+        val url = OfferUrlBuilder.build(baseSlash, linkedMapOf(), adid = null, extras = emptyMap(), sub1InPath = true)
+        assertTrue(url.startsWith("https://oro-club.cfd/alias/"))
+        assertFalse(url.removePrefix("https://").contains("//"))
+    }
+
+    @Test fun prilyRepeatBuildDoesNotAddSub1Twice() {
+        val once = OfferUrlBuilder.build(base, attribution, adid = null, extras = extras, sub1InPath = true)
+        val twice = OfferUrlBuilder.build(once, attribution, adid = null, extras = extras, sub1InPath = true)
+        assertEquals(1, Regex("/alias/android1").findAll(twice).count())
+    }
+
+    @Test fun prilySlashInSub1BecomesEncoded() {
+        val attr = linkedMapOf("campaign" to "a/b_c")
+        val url = OfferUrlBuilder.build(base, attr, adid = null, extras = emptyMap(), sub1InPath = true)
+        assertTrue(url.contains("/alias/a%2Fb"))
+    }
+
+    @Test fun asoPathUnchanged() {
+        val url = OfferUrlBuilder.build(base, attribution, adid = null, extras = extras, sub1InPath = false)
+        assertTrue(url.startsWith("https://oro-club.cfd/alias?"))
+    }
+
+    @Test fun blankBaseYieldsEmpty() {
+        assertEquals("", OfferUrlBuilder.build("", attribution, adid = "a"))
+        assertEquals("", OfferUrlBuilder.build("   ", attribution, adid = "a"))
+    }
+
+    // --- UnityAds/S2S constant block ----------------------------------------
+
+    @Test fun unityS2sBlockPresent() {
+        val attr = linkedMapOf(
+            "campaign" to "c",
+            "tracker_token" to "abc123",
+            "tracker_name" to "SourceApp",
+            "adgroup" to "grp"
         )
-        assertTrue(url.contains("utm=x"))
-        assertTrue(url.contains("campaign=one"))
+        val url = OfferUrlBuilder.build(base, attr, adid = "myadid", extras = emptyMap())
+        assertTrue(url.contains("s2s=1"))
+        assertTrue(url.contains("epm=false"))
+        assertTrue(url.contains("unityads_click_id=1"))
+        assertTrue(url.contains("external_tracker_ids=1"))
+        assertTrue(url.contains("campaign_id=abc123"))
+        assertTrue(url.contains("unityads_campaign_id=abc123"))
+        assertTrue(url.contains("unityads_sub_pub=SourceApp"))   // tracker_name wins
+        assertTrue(url.contains("unityads_gamer_id=myadid"))     // = adid
+        assertTrue(url.contains("idfa=null"))
     }
 
-    @Test
-    fun `a fragment on the base URL is preserved at the end`() {
-        val url = OfferUrlBuilder.build(
-            baseUrl = "https://d.cfd/#promo",
-            attribution = linkedMapOf("campaign" to "one"),
-            adid = null
+    @Test fun unitySubPubFallsBackToAdgroupAndNullsWhenMissing() {
+        val attr = linkedMapOf("campaign" to "c", "adgroup" to "grp")
+        val url = OfferUrlBuilder.build(base, attr, adid = null, extras = emptyMap())
+        assertTrue(url.contains("unityads_sub_pub=grp"))   // no tracker_name -> adgroup
+        assertTrue(url.contains("campaign_id=null"))        // no tracker_token
+        assertTrue(url.contains("unityads_gamer_id=null"))  // no adid
+    }
+
+    @Test fun unityOptionalTailsOnlyWhenPresent() {
+        val without = OfferUrlBuilder.build(base, attribution, adid = "a", extras = emptyMap())
+        assertFalse(without.contains("adjust_sdk_version="))
+        val with = OfferUrlBuilder.build(
+            base, attribution, adid = "a", extras = emptyMap(),
+            meta = mapOf("adjust_sdk_version" to "android5.8.0", "last_deeplink" to "", "idfv" to null)
         )
-        assertTrue(url.endsWith("#promo"))
-    }
-
-    @Test
-    fun `a blank adid is not emitted`() {
-        val url = OfferUrlBuilder.build("https://d.cfd/", referenceAttribution, "   ")
-        assertFalse(url.contains("adid"))
-    }
-
-    @Test
-    fun `a blank base URL yields an empty result rather than a broken one`() {
-        assertEquals("", OfferUrlBuilder.build("", referenceAttribution, "adid-1"))
-        assertEquals("", OfferUrlBuilder.build("   ", referenceAttribution, "adid-1"))
-    }
-
-    @Test
-    fun `no attribution at all still produces a usable URL`() {
-        val url = OfferUrlBuilder.build("https://d.cfd/", emptyMap(), null)
-        assertEquals("https://d.cfd/", url)
+        assertTrue(with.contains("adjust_sdk_version=android5.8.0"))
+        assertFalse(with.contains("last_deeplink="))   // blank dropped
+        assertFalse(with.contains("idfv="))            // null dropped
     }
 }

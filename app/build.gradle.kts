@@ -259,7 +259,6 @@ dependencies {
     // Integration layer: attribution (Adjust v5) and push (Firebase Cloud Messaging).
     implementation(libs.adjust)
     implementation(libs.installreferrer)
-    implementation(libs.play.services.ads.identifier)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     // Re-enables the X-Requested-With header the WebView stopped sending in M108.

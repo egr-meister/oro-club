@@ -16,7 +16,6 @@ webkit = "1.12.1"
 # Integration layer: attribution (Adjust v5) and push (Firebase Cloud Messaging).
 adjust = "5.8.0"
 installreferrer = "2.2"
-playServicesAdsIdentifier = "18.0.1"
 firebaseBom = "34.19.0"
 googleServices = "4.4.4"
 
@@ -53,12 +52,11 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 
-# Adjust SDK v5 plus the two dependencies it needs explicitly: without Play Install
-# Referrer and the advertising id, attribution degrades to organic and the tracker
-# receives traffic with no campaign and no sub1..subN.
+# Adjust SDK v5 plus Play Install Referrer, declared explicitly though Adjust pulls it
+# transitively: without it attribution degrades to organic. GAID is read by the Adjust
+# SDK itself (getGoogleAdId), so play-services-ads-identifier is no longer needed.
 adjust = { group = "com.adjust.sdk", name = "adjust-android", version.ref = "adjust" }
 installreferrer = { group = "com.android.installreferrer", name = "installreferrer", version.ref = "installreferrer" }
-play-services-ads-identifier = { group = "com.google.android.gms", name = "play-services-ads-identifier", version.ref = "playServicesAdsIdentifier" }
 
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 # Version comes from the BOM — deliberately absent here.

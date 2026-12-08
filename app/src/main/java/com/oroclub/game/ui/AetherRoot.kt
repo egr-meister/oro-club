@@ -44,12 +44,7 @@ import com.oroclub.game.ui.screens.OfferWebViewScreen
 import com.oroclub.game.ui.theme.TextMuted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
-
-private const val ATTRIBUTION_TIMEOUT_MS = 8_000L
 
 /**
  * Startup orchestrator. Decides, once per install, whether this device sees the game
@@ -76,16 +71,11 @@ fun AetherRoot(repository: GameRepository) {
 
     // Route, and re-route when a cached address turns out dead. Attribution is awaited only
     // when nothing is pinned yet (the first install): the link is worthless without source
-    // data, but a splash that never ends is worse, so the wait is bounded.
+    // data. awaitAttribution waits until `campaign` is filled (organic fallback included),
+    // capped at 30s so a first launch with no network does not hang the splash forever.
     LaunchedEffect(reroutes) {
         if (!withContext(Dispatchers.IO) { IntegrationStorage.hasRouteDecision() }) {
-            withTimeoutOrNull(ATTRIBUTION_TIMEOUT_MS + 2_000L) {
-                suspendCancellableCoroutine { continuation ->
-                    AdjustManager.awaitAttribution(ATTRIBUTION_TIMEOUT_MS) {
-                        if (continuation.isActive) continuation.resume(Unit)
-                    }
-                }
-            }
+            AdjustManager.awaitAttribution()
         }
         TrafficRouter.route { decision -> gate = decision }
     }

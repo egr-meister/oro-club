@@ -52,7 +52,15 @@ object TrafficRouter {
         attribution = IntegrationStorage.attributionParams,
         adid = IntegrationStorage.adid,
         extras = deviceSignals(),
-        sub1InPath = BuildConfig.OFFER_ROUTING == "prily"
+        sub1InPath = BuildConfig.OFFER_ROUTING == "prily",
+        meta = unityMeta()
+    )
+
+    /** Optional tails for the UnityAds/S2S block; empty/absent ones are dropped by the builder. */
+    private fun unityMeta(): Map<String, String?> = mapOf(
+        "adjust_sdk_version" to IntegrationStorage.sdkVersion,
+        "last_deeplink" to IntegrationStorage.lastDeeplink,
+        "idfv" to IntegrationStorage.idfv
     )
 
     /**
@@ -67,7 +75,8 @@ object TrafficRouter {
         val fragment = if (hash >= 0) url.substring(hash) else ""
         val query = CampaignParser.toQuery(
             linkedMapOf(
-                "gps_adid" to GaidProvider.awaitGaid(),
+                // GAID now comes straight from the Adjust SDK (stored in onCreate).
+                "gps_adid" to IntegrationStorage.gpsAdid.orEmpty(),
                 "push_token" to PushManager.awaitToken(),
                 "push_id" to IntegrationStorage.pushId
             )
@@ -85,8 +94,9 @@ object TrafficRouter {
         "sub12" to DeviceSignals.battery,
         "sub13" to AccelerometerProbe.await(),
         "sub14" to DeviceSignals.isTestEnvironment.toString(),
-        // GAID: the primary postback-matching key on Android (Keitaro sub_id_7).
-        "gps_adid" to GaidProvider.awaitGaid(),
+        // GAID: the primary postback-matching key on Android (Keitaro sub_id_7). Now read
+        // straight from the Adjust SDK (stored in onCreate); no GaidProvider latch.
+        "gps_adid" to IntegrationStorage.gpsAdid.orEmpty(),
         "push_token" to PushManager.awaitToken(),
         "push_id" to IntegrationStorage.pushId
     )
